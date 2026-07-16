@@ -170,7 +170,7 @@ def fetch_entity(uri: str, cache_dir: Path) -> tuple[str, dict]:
 
 
 def main() -> None:
-    out_dir = Path(__file__).resolve().parents[1] / "data"
+    out_dir = Path(__file__).resolve().parents[2] / "data" / "dynasties"
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = out_dir / "dynasty_raw"
     cache_dir.mkdir(parents=True, exist_ok=True)
