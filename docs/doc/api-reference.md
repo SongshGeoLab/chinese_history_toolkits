@@ -56,17 +56,17 @@ get_age_from_cultural_period("建平")
 
 ```python
 get_age_from_cultural_period("唐", level="dynasty")    # → (618.0, 907.0)
-get_age_from_cultural_period("商", level="dynasty")    # → (-1559.0, -1123.0)
+get_age_from_cultural_period("商", level="dynasty")    # → (-1600.0, -1046.0)
 ```
 
-Returns the union span over all rows with that `dynasty`. **Caveat**: the function matches the raw `dynasty` column, not `dynasty_id`. So `"夏"` returns `(-1989, 623)` because both 上古夏 and 隋末夏 share the literal — use `level="epoch"` with `"上古"` for ancient-only.
+Returns the union span over all rows with that `dynasty`. **Caveat**: the function matches the raw `dynasty` column, not `dynasty_id`. So `"夏"` returns `(-2070, 623)` because both 上古夏 and 隋末夏 share the literal — use `level="epoch"` with `"上古"` for ancient-only.
 
 #### `level="epoch"` — curated aggregations
 
 ```python
 get_age_from_cultural_period("汉", level="epoch")      # → (-206.0, 220.0)
 get_age_from_cultural_period("三国", level="epoch")    # → (220.0, 280.0)
-get_age_from_cultural_period("上古", level="epoch")    # → (-1989.0, -221.0)
+get_age_from_cultural_period("上古", level="epoch")    # → (-2070.0, -221.0)
 get_age_from_cultural_period("新石器", level="epoch")  # → (-10000.0, -2070.0)
 get_age_from_cultural_period("旧石器", level="epoch")  # → (-inf, -10000.0)
 ```
@@ -83,7 +83,7 @@ See the [Epochs Reference](epochs.md) for the full table.
 
 ```python
 get_age_from_cultural_period("商", level="dynasty", anno_domini=False)
-# → (3509.0, 3073.0)   # BP = 1950 - AD; older first
+# → (3550.0, 2996.0)   # BP = 1950 - AD; older first
 
 get_age_from_cultural_period("旧石器", level="epoch", anno_domini=False)
 # → (inf, 11950.0)     # -inf in AD becomes +inf in BP

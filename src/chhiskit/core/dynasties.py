@@ -114,6 +114,7 @@ class SourceFallbackWarning(UserWarning):
     than a surprise.
     """
 
+
 # Defense-in-depth: clean.csv already drops these (see scripts/dynasties/
 # clean_dynasties.py F1 step), but the filter is kept so a fall-back to the
 # raw dynasty_temporal.csv stays safe.
@@ -338,7 +339,9 @@ def set_default_source(source: Source) -> None:
         KeyError: If ``source`` names no known source.
     """
     global _DEFAULT_SOURCE
-    _DEFAULT_SOURCE = _BUILTIN_DEFAULT_SOURCE if source == "default" else resolve_source(source)
+    _DEFAULT_SOURCE = (
+        _BUILTIN_DEFAULT_SOURCE if source == "default" else resolve_source(source)
+    )
 
 
 def get_default_source() -> str:

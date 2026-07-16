@@ -20,6 +20,7 @@ nav:
   - Data Pipeline: doc/data-pipeline.md
   - API Reference: doc/api-reference.md
   - Epochs Reference: doc/epochs.md
+  - Chronology Sources: doc/sources.md
 
 theme:
   name: material
@@ -96,6 +97,7 @@ plugins:
             Data Pipeline: 数据流水线
             API Reference: API 参考
             Epochs Reference: 历史时期参考
+            Chronology Sources: 数据源
 
 extra:
   social:

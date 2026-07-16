@@ -150,7 +150,9 @@ def read_clean() -> list[DynastyRow]:
             rows,
             key=lambda r: (to_int(r["endYear"]) or 0) - (to_int(r["beginYear"]) or 0),
         )
-        out.append(DynastyRow(rows[0]["dynasty"], dynasty_id, begin, end, widest["uri"]))
+        out.append(
+            DynastyRow(rows[0]["dynasty"], dynasty_id, begin, end, widest["uri"])
+        )
     return out
 
 
@@ -187,9 +189,9 @@ def overlap(a: DynastyRow, b: RefEntry) -> int:
     Used to pick which sense of a reused name (夏 appears as 上古夏, 赫连夏
     and 西夏) a reference entry refers to.
     """
-    if None in (a.begin, a.end, b.begin, b.end):
+    if a.begin is None or a.end is None or b.begin is None or b.end is None:
         return 0
-    lo, hi = max(a.begin, b.begin), min(a.end, b.end)  # type: ignore[type-var]
+    lo, hi = max(a.begin, b.begin), min(a.end, b.end)
     return max(0, hi - lo)
 
 
@@ -253,7 +255,9 @@ def find_internal_conflicts(rows: list[DynastyRow]) -> list[tuple[str, int, str,
     return out
 
 
-def _section(title: str, intro: str, header: list[str], body: list[list[str]]) -> list[str]:
+def _section(
+    title: str, intro: str, header: list[str], body: list[list[str]]
+) -> list[str]:
     """Render one ``##`` section as a markdown table (empty cells as ``—``)."""
     lines = [f"## {title} ({len(body)} 条)", "", intro, ""]
     if not body:
@@ -340,10 +344,7 @@ def build_report(
         "母时期起年与其最早子时期起年不符 — 说明同一张表内混用了两套编年体系。\n"
         "**本节不需要参考文献即可推出**, 是上古行需要锚定的最强证据。",
         ["母时期", "上图起年", "最早子时期", "子时期起年", "差"],
-        [
-            [p, str(pb), c, str(cb), f"{abs(pb - cb)} 年"]
-            for p, pb, c, cb in internal
-        ],
+        [[p, str(pb), c, str(cb), f"{abs(pb - cb)} 年"] for p, pb, c, cb in internal],
     )
     return "\n".join(lines)
 
@@ -388,7 +389,9 @@ def main() -> None:
         build_report(pairs, unmatched, internal, len(rows), len(refs)), encoding="utf-8"
     )
     n_overlay = emit_overlay(pairs)
-    n_conflict = sum(1 for row, ref in pairs if (row.begin, row.end) != (ref.begin, ref.end))
+    n_conflict = sum(
+        1 for row, ref in pairs if (row.begin, row.end) != (ref.begin, ref.end)
+    )
     print(
         f"[crosscheck] {len(rows)} dynasty rows x {len(refs)} reference entries "
         f"-> {n_conflict} conflicts, {len(pairs) - n_conflict} agree, "

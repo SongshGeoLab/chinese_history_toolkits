@@ -33,7 +33,7 @@ chhiskit.get_age_from_cultural_period("新石器", level="epoch")
 
 # BP 纪年（碳十四惯例, 1950 为参考点）
 chhiskit.get_age_from_cultural_period("商", level="dynasty", anno_domini=False)
-# → (3509.0, 3073.0)   # BP 模式下 begin 较老在前
+# → (3550.0, 2996.0)   # BP 模式下 begin 较老在前
 
 # 外文别名
 chhiskit.get_age_from_cultural_period(

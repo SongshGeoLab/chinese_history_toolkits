@@ -13,8 +13,30 @@
 | `dynasty_issues.csv` | 6 类质量标签 (189 行可疑) | `scripts/dynasties/validate_dynasties.py` |
 | **`dynasty_clean.csv`** | **下游唯一权威表 (854 行, 含 `dynasty_id` 列)** | `scripts/dynasties/clean_dynasties.py` |
 | `dynasty_drops.md` | 每条改动的逐行审计 (含上图 URI 链接) | `scripts/dynasties/clean_dynasties.py` |
+| `chronology_crosscheck.md` | 上图 vs 万国鼎 vs 断代工程 的差异报告 | `scripts/dynasties/crosscheck_chronology.py` |
+| `reference_raw/` | 万国鼎 epub 索引解析中间产物 (**gitignored**) | `scripts/dynasties/parse_wanguoding.py` |
 
 > **下游使用一律读 `dynasty_clean.csv`**，不再读 `dynasty_temporal.csv`。
+
+## 交叉校验与多数据源 (不改动本目录的清洗产物)
+
+上古纪年存在**学术分歧而非数据错误**, 因此本项目不做单一裁决, 而是在**运行时**提供
+多数据源选择; `dynasty_clean.csv` 本身**一行不改**, 覆盖层在读取时叠加。
+
+```
+万国鼎《中国历史纪年表》epub (私人藏书, 不入库)
+   └─ parse_wanguoding.py ─→ reference_raw/wanguoding_index.csv  (gitignored)
+        └─ crosscheck_chronology.py (+ dynasty_clean.csv)
+             ├─→ chronology_crosscheck.md                      (提交, 派生结论)
+             └─→ src/chhiskit/data/chronology/wanguoding.csv   (提交, 打包)
+```
+
+- **版权**: epub 是有版权的书, 不入库; 经 `CHHISKIT_WANGUODING_EPUB` 指向本地副本。
+  只有**事实**（名称 + 年份 + 出处）进入代码库, 原书描述性文字与索引编排一概不取。
+  覆盖层已提交, 故**没有这本书的人照样能构建 wheel**, 只是无法重新生成它。
+- **只有索引可解析**: 年表主体是 190 张扫描图。索引自述「凡屬國號均註明起訖；年號各條
+  僅註元年」—— 这就是校验范围只能是国号/朝代级的原因。
+- 三源分歧一览与默认源的理由, 见 `docs/doc/sources.md`。
 
 ---
 
@@ -83,7 +105,8 @@ data.library.sh.cn  ──scrape──▶  dynasties.json
   - `夏(刘虎)` (421~428)
   - `夏(窦建德)` (617~618 + 618~621, 同一政权两段年号)
   - `夏(刘黑闼)` (622~623)
-- 上古夏 (`-1989~-1559`, 无 monarch) 保留裸 `夏`, 与上述不冲突。
+- 上古夏 (上图原值 `-1989~-1559`, 无 monarch) 保留裸 `夏`, 与上述不冲突。
+  运行时默认数据源会把它锚定到断代工程的 `-2070~-1600`, 见下节。
 
 ### 已补 endYear 表 (KNOWN_ENDS, 写在脚本顶部)
 

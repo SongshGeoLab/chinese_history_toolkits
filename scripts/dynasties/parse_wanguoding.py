@@ -251,7 +251,9 @@ def classify(css_class: str) -> LineKind:
     return "skip"
 
 
-def _year(approx: str, bce: str, digits: str, after: str) -> tuple[int | None, bool, bool]:
+def _year(
+    approx: str, bce: str, digits: str, after: str
+) -> tuple[int | None, bool, bool]:
     """Convert one regex year group into a signed year.
 
     Returns:
@@ -311,8 +313,8 @@ def parse_entry(index_name: str, text: str, span_text: str) -> Entry:
     lookup key; several polities hang off it as senses::
 
         夏　西夏　宋時國名　1032—1226      -> polity 西夏 (head, has an alias field)
-        　　東晉時十六國之一　407—431      -> polity 夏   (continuation, inherits 夏)
-        　　朝代名　約前2100—前1600        -> polity 夏   (continuation, the ancient one)
+        東晉時十六國之一　407—431      -> polity 夏   (continuation, inherits 夏)
+        朝代名　約前2100—前1600        -> polity 夏   (continuation, the ancient one)
 
     So the rule is uniform across head and continuation lines: with ≥2 fields
     the polity name is ``fields[-2]``; with 1 field it is the inherited index
@@ -345,7 +347,7 @@ def parse_entry(index_name: str, text: str, span_text: str) -> Entry:
     )
 
 
-def parse(epub: Path) -> tuple[list[Entry], int, int]:
+def parse(epub: Path) -> tuple[list[Entry], dict[str, int]]:
     """Parse the index into deduplicated span-bearing entries.
 
     A polity is listed once per stroke-index position, so the same span shows

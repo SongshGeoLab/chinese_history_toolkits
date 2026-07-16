@@ -56,17 +56,17 @@ get_age_from_cultural_period("建平")
 
 ```python
 get_age_from_cultural_period("唐", level="dynasty")    # → (618.0, 907.0)
-get_age_from_cultural_period("商", level="dynasty")    # → (-1559.0, -1123.0)
+get_age_from_cultural_period("商", level="dynasty")    # → (-1600.0, -1046.0)
 ```
 
-返回所有同 `dynasty` 行的并集。**注意**: 函数匹配的是原始 `dynasty` 字段, 不是 `dynasty_id`, 因此 `"夏"` 返回 `(-1989, 623)` —— 上古夏与隋末夏共享字面量。要只取上古, 用 `level="epoch"` 配 `"上古"`。
+返回所有同 `dynasty` 行的并集。**注意**: 函数匹配的是原始 `dynasty` 字段, 不是 `dynasty_id`, 因此 `"夏"` 返回 `(-2070, 623)` —— 上古夏与隋末夏共享字面量。要只取上古, 用 `level="epoch"` 配 `"上古"`。
 
 #### `level="epoch"` —— curated 聚合
 
 ```python
 get_age_from_cultural_period("汉", level="epoch")      # → (-206.0, 220.0)
 get_age_from_cultural_period("三国", level="epoch")    # → (220.0, 280.0)
-get_age_from_cultural_period("上古", level="epoch")    # → (-1989.0, -221.0)
+get_age_from_cultural_period("上古", level="epoch")    # → (-2070.0, -221.0)
 get_age_from_cultural_period("新石器", level="epoch")  # → (-10000.0, -2070.0)
 get_age_from_cultural_period("旧石器", level="epoch")  # → (-inf, -10000.0)
 ```
@@ -83,7 +83,7 @@ get_age_from_cultural_period("旧石器", level="epoch")  # → (-inf, -10000.0)
 
 ```python
 get_age_from_cultural_period("商", level="dynasty", anno_domini=False)
-# → (3509.0, 3073.0)   # BP = 1950 - AD; 较老的在前
+# → (3550.0, 2996.0)   # BP = 1950 - AD; 较老的在前
 
 get_age_from_cultural_period("旧石器", level="epoch", anno_domini=False)
 # → (inf, 11950.0)     # AD 的 -inf 在 BP 下变成 +inf

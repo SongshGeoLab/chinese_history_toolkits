@@ -1240,7 +1240,9 @@ class TestSourceFallbackWarning:
         """No warning when the source actually answered."""
         with warnings.catch_warnings():
             warnings.simplefilter("error", SourceFallbackWarning)
-            assert get_age_from_cultural_period("周", level="dynasty", source="wgd") == (
+            assert get_age_from_cultural_period(
+                "周", level="dynasty", source="wgd"
+            ) == (
                 -1027.0,
                 -256.0,
             )
