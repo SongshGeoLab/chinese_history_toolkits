@@ -133,3 +133,9 @@ dmypy.json
 # Temporary files
 tmp
 data/dynasties/dynasty_raw/
+
+# Parsed intermediates from copyrighted reference works (万国鼎《中国历史纪年表》).
+# Only derived facts (names + years + provenance) are committed, under
+# src/chhiskit/data/chronology/. The parse itself needs a local copy of the
+# book; see scripts/dynasties/parse_wanguoding.py.
+data/dynasties/reference_raw/
