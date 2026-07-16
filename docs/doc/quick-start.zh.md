@@ -15,19 +15,9 @@ uv sync --all-extras
 pip install pandas
 ```
 
-运行时唯一依赖是 `pandas`。数据已在仓库里（已清洗）, 运行时不需要联网。
+运行时唯一依赖是 `pandas`。数据随包分发, 运行时不需要联网。
 
-## 2. 检查数据是否就位
-
-```bash
-ls data/dynasties/
-# dynasties.json  dynasty_clean.csv  dynasty_drops.md
-# dynasty_issues.csv  dynasty_temporal.csv  readme.md
-```
-
-`dynasty_clean.csv` 是运行时唯一会读的文件。其余是审计材料 —— `dynasty_drops.md` 把每一条清洗决定连同上图 URI 都列出来供核查。
-
-## 3. 第一次查询
+## 2. 第一次查询
 
 ```python
 import chhiskit
@@ -39,7 +29,7 @@ chhiskit.get_age_from_cultural_period("康熙")
 
 返回值是 `(begin_year, end_year)`, 公元纪年（公元前用负数）。
 
-## 4. 选择正确的 level
+## 3. 选择正确的 level
 
 ```python
 # 年号查询（单一年号）
@@ -58,7 +48,7 @@ chhiskit.get_age_from_cultural_period("三国", level="epoch")
 !!! tip "三个 level, 一个函数"
     三种 level 不是严格嵌套关系 —— `period` 按 `reignTitle` 匹配, `dynasty` 按 `dynasty` 字面量, `epoch` 按 [`EPOCH_MAP`](epochs.md) 表查。按你输入的语义选合适的那一个。
 
-## 5. 反向查询: 某年都有哪些政权？
+## 4. 反向查询: 某年都有哪些政权？
 
 ```python
 import chhiskit
@@ -74,7 +64,7 @@ for m in matches:
 
 返回多条是常态 —— 三国、南北朝、五代、隋末唐初这些时期本来就多政权并行。
 
-## 6. 想用外文名字？
+## 5. 想用外文名字？
 
 ```python
 ALIASES = {

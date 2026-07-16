@@ -18,6 +18,7 @@ def get_age_from_cultural_period(
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
     aliases: Mapping[str, Iterable[str]] | None = None,
+    source: Literal["default", "shl", "xsz", "wgd"] | None = None,
 ) -> tuple[float, float]:
 ```
 
@@ -30,6 +31,7 @@ def get_age_from_cultural_period(
 | `anno_domini` | `True`（默认）返回 AD/BCE; `False` 返回相对 1950 的 BP（碳十四惯例） |
 | `time_table` | 可选 `DataFrame`, schema 同 `dynasty_clean.csv`。年份列可以是字符串 —— 函数会强转。**`_KNOWN_BAD_URIS` 不会过滤用户传入的表** |
 | `aliases` | 可选 `{canonical: {alias, ...}}` 映射。详见 [Aliases](#aliases) |
+| `source` | 编年数据源; `None` 用当前默认。**显式指定**的源若不覆盖该查询, 会回落上图并发出 `SourceFallbackWarning`。传了 `time_table` 时本参数被忽略。详见 [数据源](sources.zh.md) |
 
 ### 返回
 
@@ -143,6 +145,7 @@ def get_cultural_periods_from_year(
     *,
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
+    source: Literal["default", "shl", "xsz", "wgd"] | None = None,
 ) -> list[CulturalPeriodMatch]:
 ```
 
@@ -153,6 +156,7 @@ def get_cultural_periods_from_year(
 | `year` | 查询年份。默认 AD/BCE（公元前为负）; `anno_domini=False` 时按 BP-1950 解释, 内部先转成 AD 再匹配 |
 | `anno_domini` | 怎么解释输入 `year`。返回的 `beginYear` / `endYear` 始终是 AD/BCE 形式 |
 | `time_table` | 可选 DataFrame, schema 同 `dynasty_clean.csv` |
+| `source` | 编年数据源; `None` 用当前默认。此处不发回落警告 —— 按年份查询覆盖整张表, 部分覆盖是其固有属性。详见 [数据源](sources.zh.md) |
 
 ### 返回
 

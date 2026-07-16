@@ -192,3 +192,17 @@ warnings.simplefilter("error", RawDataModifiedWarning)
 > 命令行 `python -W error::RawDataModifiedWarning ...` 不行 — Python 在 `-W` 解析阶
 > 段查不到自定义类。改用 Python 代码内的 `simplefilter('error', ...)`, 或运行后
 > grep stderr 检查警告是否符合预期。
+
+### CI 守门: 改动条数不得超出审计文档
+
+若某次改动意外地比审计文档所列**改了更多行**, 应当让 CI 失败:
+
+```python
+import warnings
+from scripts.dynasties.clean_dynasties import RawDataModifiedWarning, main
+
+with warnings.catch_warnings(record=True) as wlist:
+    warnings.simplefilter("always", RawDataModifiedWarning)
+    main()
+assert len(wlist) == 34, f"unexpected modifications: {len(wlist)}"
+```

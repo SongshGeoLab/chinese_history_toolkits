@@ -17,7 +17,7 @@ chhiskit.set_default_source("shl")   # 也可以一次性设定偏好
 
 | `source` | 参照 | 年份 | 覆盖范围 |
 |---|---|---|---|
-| `"shl"` | 上海图书馆开放数据平台 | 2024 | 全部 —— 朝代 + 年号 + 帝王（854 行）。基础表。 |
+| `"shl"` | 上海图书馆开放数据平台 | 2024 | 全部 —— 朝代 / 年号 / 帝王。基础表。 |
 | `"xsz"` | 夏商周断代工程 | 2000 | 仅 夏 / 商 / 周 / 东周 |
 | `"wgd"` | 万国鼎《中国历史纪年表》(中华书局) | 1956 | 仅国号 / 朝代级起讫（74 条） |
 | `"default"` | 别名 | — | `set_default_source` 最近设定的值; 初始为 `"xsz"` |
@@ -59,7 +59,7 @@ chhiskit.get_age_from_cultural_period("康熙", source="wgd")
 | 春秋 | -770 ~ -477 | -770 ~ -481 | *(未覆盖)* |
 | 战国 | -476 ~ -221 | -480 ~ -222 | *(未覆盖)* |
 
-完整比对（含上古之外的 55 条冲突）自动生成于
+完整的三源对照（含上古之外的差异）存放于仓库的
 [`data/dynasties/chronology_crosscheck.md`](https://github.com/SongshGeoLab/chinese_history_toolkits/blob/master/data/dynasties/chronology_crosscheck.md)。
 
 ## 为什么默认是 `xsz`
@@ -75,7 +75,7 @@ chhiskit.get_age_from_cultural_period("康熙", source="wgd")
 夏 `-2070` 并非举世公认（其精度在海外汉学界普遍受质疑）。它是**本数据集的默认**, 而
 非终极意义上的「正确」—— 这恰恰是数据源保持可选的原因。
 
-`source="shl"` 返回未经改动的原始抓取, 并有测试钉死: 它会一直返回本库在多源功能出现
+`source="shl"` 返回未经改动的上图记录, 并有测试钉死: 它会一直返回本库在多源功能出现
 之前所发布的那套数字。
 
 ## 东周: 一处如实标注的例外
@@ -90,14 +90,20 @@ chhiskit.get_age_from_cultural_period("康熙", source="wgd")
 春秋与战国**刻意不覆盖**: 断代工程不涉及它们, 且春秋讫年本身就是三方争议（前481 获麟 /
 前476 / 前453）。它们的差异只报告, 不裁决。
 
-## 行级出处
+## 确认答案的出处
 
-每一行都记录了它的起讫来自哪个源:
+`SourceFallbackWarning` 就是「这个数字真的来自我指名的源吗」的答案 —— 它恰好在**不是**
+的时候出现。若希望把回落当作错误而非警告:
 
 ```python
-from chhiskit.core.dynasties import _load_table
+import warnings
+from chhiskit import SourceFallbackWarning
 
-rows = _load_table("xsz")
-rows.loc[rows["dynasty_id"] == "夏", "source_id"].iloc[0]    # → 'xsz'
-rows.loc[rows["dynasty_id"] == "清", "source_id"].iloc[0]    # → 'shl'  (回落)
+with warnings.catch_warnings():
+    warnings.simplefilter("error", SourceFallbackWarning)
+    chhiskit.get_age_from_cultural_period("夏", level="epoch", source="wgd")   # 正常
+    chhiskit.get_age_from_cultural_period("康熙", source="wgd")                # 抛错
 ```
+
+当某个结果必须可归因于某一特定文献时, 这很有用 —— 比如一份引用断代工程的分析, 不应该
+悄悄混入上图的年份。

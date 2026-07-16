@@ -18,6 +18,7 @@ def get_age_from_cultural_period(
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
     aliases: Mapping[str, Iterable[str]] | None = None,
+    source: Literal["default", "shl", "xsz", "wgd"] | None = None,
 ) -> tuple[float, float]:
 ```
 
@@ -30,6 +31,7 @@ def get_age_from_cultural_period(
 | `anno_domini` | `True` (default) returns AD/BCE; `False` returns BP relative to 1950 (radiocarbon convention). |
 | `time_table` | Optional `DataFrame` with the same schema as `dynasty_clean.csv`. Year columns can be strings — they're coerced. **`_KNOWN_BAD_URIS` is NOT applied to user-supplied tables.** |
 | `aliases` | Optional `{canonical_name: {alias, ...}}` map. See [Aliases](#aliases). |
+| `source` | Chronology source; `None` uses the configured default. An explicitly named source that doesn't cover the query falls back to 上图 and emits `SourceFallbackWarning`. Ignored when `time_table` is given. See [Chronology Sources](sources.md). |
 
 ### Returns
 
@@ -143,6 +145,7 @@ def get_cultural_periods_from_year(
     *,
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
+    source: Literal["default", "shl", "xsz", "wgd"] | None = None,
 ) -> list[CulturalPeriodMatch]:
 ```
 
@@ -153,6 +156,7 @@ def get_cultural_periods_from_year(
 | `year` | Query year. AD/BCE by default (BCE negative). With `anno_domini=False`, interpreted as BP-1950 and converted to AD before matching. |
 | `anno_domini` | How to read `year`. The output `beginYear` / `endYear` on each match are **always** in AD/BCE form. |
 | `time_table` | Optional override DataFrame, same schema as `dynasty_clean.csv`. |
+| `source` | Chronology source; `None` uses the configured default. No fallback warning here — a year search spans the whole table, so partial coverage is inherent. See [Chronology Sources](sources.md). |
 
 ### Returns
 

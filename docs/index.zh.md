@@ -5,8 +5,8 @@
 !!! info "你能用它做什么"
     - 🏛️ **双向查询** —— 名称 → 起止年份; 年份 → 多个并行政权列表
     - 🪨 **完整时间线** —— 旧石器 / 新石器 史前段一直到清
-    - ✨ **数据已清洗** —— 丢弃 F1 截断重复、合并 F2 拆分跨度、手工补全缺失年份、消歧重名（`夏(窦建德)` ≠ `夏`）
-    - 📜 **可审计** —— `dynasty_drops.md` 里每一条改动都带上图 URI 链接
+    - 📚 **数据源可选** —— 上古纪年是真实的学术分歧, 由你选择信任哪个
+    - 🧭 **同名消歧** —— 重名政权各归其位（`夏(窦建德)` ≠ 上古 `夏`）; 年号有歧义时报错而非瞎猜
     - 🌐 **支持别名** —— 传入 `aliases` 表后, `Neolithic` / `Kangxi` / `Tang` 等也能解析
 
 ## 两分钟上手
@@ -46,17 +46,16 @@ chhiskit.get_age_from_cultural_period(
 ## 下一步
 
 - 📖 [快速开始](doc/quick-start.md) —— 安装并跑通第一个查询
-- 🧹 [数据流水线](doc/data-pipeline.md) —— 上图原始数据如何变成 `dynasty_clean.csv`
 - 📚 [API 参考](doc/api-reference.md) —— 两个函数每一个参数 + 实例
 - 🗺️ [历史时期参考表](doc/epochs.md) —— `EPOCH_MAP` + `PREHISTORIC_EPOCHS`
+- 🕰️ [数据源](doc/sources.md) —— 各源分歧一览与选择方法
 
-## 数据血缘
+## 数据来源
 
-```
-data.library.sh.cn  ─►  dynasty_temporal.csv (879)
-                              │
-                              ├─► dynasty_issues.csv (189 条标记)
-                              │
-                              └─► dynasty_clean.csv (854) ◄── 运行时查询的对象
-                                  dynasty_drops.md (审计)
-```
+| 来源 | 用于 |
+|---|---|
+| [上海图书馆开放数据平台](https://data.library.sh.cn/dynasty/) | 底表 —— 朝代 / 年号 / 帝王 |
+| 夏商周断代工程 (2000) | 上古纪年（`source="xsz"`, 默认） |
+| 万国鼎《中国历史纪年表》(中华书局, 1956) | 国号 / 朝代起讫（`source="wgd"`） |
+
+数据随包分发 —— 运行时不需要联网。

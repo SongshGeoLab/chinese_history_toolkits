@@ -18,7 +18,7 @@ chhiskit.set_default_source("shl")   # or set a preference once
 
 | `source` | Reference | Year | Covers |
 |---|---|---|---|
-| `"shl"` | 上海图书馆开放数据平台 | 2024 | Everything — 朝代 + 年号 + 帝王 (854 rows). The base table. |
+| `"shl"` | 上海图书馆开放数据平台 | 2024 | Everything — 朝代 / 年号 / 帝王. The base table. |
 | `"xsz"` | 夏商周断代工程 | 2000 | 夏 / 商 / 周 / 东周 only |
 | `"wgd"` | 万国鼎《中国历史纪年表》(中华书局) | 1956 | 国号 / 朝代-level spans only (74 entries) |
 | `"default"` | alias | — | Whatever `set_default_source` was last given; initially `"xsz"` |
@@ -64,8 +64,8 @@ where 上图 has an era row starting earlier than the overlay (清's 天命 1616
 | 春秋 | -770 ~ -477 | -770 ~ -481 | *(not covered)* |
 | 战国 | -476 ~ -221 | -480 ~ -222 | *(not covered)* |
 
-The full comparison, including the 55 conflicts outside 上古, is regenerated
-into
+A full three-way comparison, covering the differences outside 上古 as well, is
+kept in the repository at
 [`data/dynasties/chronology_crosscheck.md`](https://github.com/SongshGeoLab/chinese_history_toolkits/blob/master/data/dynasties/chronology_crosscheck.md).
 
 ## Why `xsz` is the default
@@ -82,7 +82,7 @@ is *not*: 断代工程's 夏 `-2070` is not universally accepted (its precision 
 widely disputed outside China). It is canonical **for this dataset**, not
 correct in any final sense — which is exactly why the source stays selectable.
 
-`source="shl"` returns the unmodified scrape, and is pinned by tests to keep
+`source="shl"` returns the 上图 record unmodified, and is pinned by tests to keep
 returning exactly what this library published before sources existed.
 
 ## 东周: an honest exception
@@ -100,14 +100,21 @@ wrong year.
 春秋's end year is itself a three-way dispute (前481 获麟 / 前476 / 前453). Their
 differences are reported, not resolved.
 
-## Provenance at row level
+## Knowing where an answer came from
 
-Each loaded row records which source its span came from:
+`SourceFallbackWarning` is the answer to "did this number actually come from
+the source I asked for?" — it fires exactly when it did not. To treat a fallback
+as an error rather than a warning:
 
 ```python
-from chhiskit.core.dynasties import _load_table
+import warnings
+from chhiskit import SourceFallbackWarning
 
-rows = _load_table("xsz")
-rows.loc[rows["dynasty_id"] == "夏", "source_id"].iloc[0]    # → 'xsz'
-rows.loc[rows["dynasty_id"] == "清", "source_id"].iloc[0]    # → 'shl'  (fell back)
+with warnings.catch_warnings():
+    warnings.simplefilter("error", SourceFallbackWarning)
+    chhiskit.get_age_from_cultural_period("夏", level="epoch", source="wgd")   # fine
+    chhiskit.get_age_from_cultural_period("康熙", source="wgd")                # raises
 ```
+
+This is useful when a result must be attributable to one specific reference —
+an analysis that cites 断代工程, say, should not silently mix in 上图 spans.
