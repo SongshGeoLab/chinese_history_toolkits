@@ -3,15 +3,19 @@
 Pipeline stage: parse_wanguoding -> **crosscheck_chronology** (this script)
 -> (human review) -> src/chhiskit/data/chronology/*.csv
 
-This is a **read-only reporter**. It never writes dynasty_clean.csv and never
-feeds the clean stage automatically. A human reads the report and hand-promotes
-agreed values into the packaged overlay tables — the same pattern as
-``KNOWN_ENDS`` in clean_dynasties.py.
+Outputs a diff report plus the packaged 万国鼎 overlay. It never touches
+dynasty_clean.csv and never feeds the clean stage: 上图 data stays exactly as
+the pipeline produced it, and the reference is layered on at *read* time by
+the runtime's source selection.
 
-That human step is deliberate, not laziness: if clean imported the parsed
-reference, nobody without a copy of the (copyrighted) book could build the
-wheel. Keeping the loop open is what makes the copyright constraint
-satisfiable.
+The human stays in the loop by reviewing the emitted overlay's git diff
+before committing it — mirroring how ``KNOWN_ENDS`` in clean_dynasties.py is
+hand-maintained.
+
+Because the overlay is committed, a clone *without* the book still builds the
+wheel and still ships the 万国鼎 source; only regenerating it needs the book.
+That is what makes the copyright constraint satisfiable — see the Copyright
+note in parse_wanguoding.py.
 
 Scope: dynasty/period-level spans only. The reference index gives start AND
 end for 國號 entries but only 元年 for 年号, so era-level begin years are not
@@ -32,6 +36,10 @@ ROOT = Path(__file__).resolve().parents[2]
 CLEAN_CSV = ROOT / "data" / "dynasties" / "dynasty_clean.csv"
 REF_CSV = ROOT / "data" / "dynasties" / "reference_raw" / "wanguoding_index.csv"
 OUT_MD = ROOT / "data" / "dynasties" / "chronology_crosscheck.md"
+#: Packaged overlay derived from the reference. Regenerating it needs the
+#: book, but it is committed, so a clone without the book still builds the
+#: wheel and still ships the 万国鼎 source — only regeneration is gated.
+OUT_OVERLAY = ROOT / "src" / "chhiskit" / "data" / "chronology" / "wanguoding.csv"
 
 SOURCE_HOMEPAGE = "https://data.library.sh.cn/dynasty/"
 
@@ -340,18 +348,53 @@ def build_report(
     return "\n".join(lines)
 
 
+def emit_overlay(pairs: list[tuple[DynastyRow, RefEntry]]) -> int:
+    """Write the packaged 万国鼎 overlay: its claim per matched polity.
+
+    Emits every matched entry, including ones that agree with 上图 — the
+    table states what the reference *says* about each polity, not merely
+    where it differs. Rows are keyed by ``dynasty_id`` so the runtime can
+    apply them without re-doing the name/overlap matching.
+
+    Only facts cross into the package: name, years, and a provenance note.
+
+    Returns:
+        The number of rows written.
+    """
+    OUT_OVERLAY.parent.mkdir(parents=True, exist_ok=True)
+    with OUT_OVERLAY.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["dynasty_id", "beginYear", "endYear", "approx", "note"])
+        for row, ref in sorted(pairs, key=lambda p: (p[0].begin or 0, p[0].dynasty_id)):
+            writer.writerow(
+                [
+                    row.dynasty_id,
+                    "" if ref.begin is None else ref.begin,
+                    "" if ref.end is None else ref.end,
+                    ref.approx,
+                    f"万国鼎《中国历史纪年表》(中华书局, 1956) 索引: {ref.kind}",
+                ]
+            )
+    return len(pairs)
+
+
 def main() -> None:
-    """Generate the cross-check report."""
+    """Generate the cross-check report and the packaged 万国鼎 overlay."""
     rows = read_clean()
     refs = read_reference()
     pairs, unmatched = match_reference(rows, refs)
     internal = find_internal_conflicts(rows)
-    OUT_MD.write_text(build_report(pairs, unmatched, internal, len(rows), len(refs)), encoding="utf-8")
+    OUT_MD.write_text(
+        build_report(pairs, unmatched, internal, len(rows), len(refs)), encoding="utf-8"
+    )
+    n_overlay = emit_overlay(pairs)
     n_conflict = sum(1 for row, ref in pairs if (row.begin, row.end) != (ref.begin, ref.end))
     print(
         f"[crosscheck] {len(rows)} dynasty rows x {len(refs)} reference entries "
         f"-> {n_conflict} conflicts, {len(pairs) - n_conflict} agree, "
-        f"{len(unmatched)} unmatched, {len(internal)} internal -> {OUT_MD}",
+        f"{len(unmatched)} unmatched, {len(internal)} internal\n"
+        f"  report  -> {OUT_MD}\n"
+        f"  overlay -> {OUT_OVERLAY} ({n_overlay} rows) — review the diff before committing",
         file=sys.stderr,
     )
 
