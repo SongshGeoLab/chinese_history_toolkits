@@ -87,8 +87,12 @@ SOURCES: dict[str, SourceInfo] = {
 }
 
 #: The source used when a caller passes neither ``source`` nor calls
-#: :func:`set_default_source`.
-_BUILTIN_DEFAULT_SOURCE = "shl"
+#: :func:`set_default_source`. 上图 anchored to 断代工程: it closes the
+#: -2070..-1989 gap between 新石器 and 夏 that the bare 上图 table leaves open,
+#: and repairs 上图's internal split (its 周 starts -1123 on the old dating
+#: while its own 西周 starts -1046 on 断代工程's). Callers wanting the
+#: unmodified scrape pass ``source="shl"``.
+_BUILTIN_DEFAULT_SOURCE = "xsz"
 
 #: The currently configured default; see :func:`set_default_source`.
 _DEFAULT_SOURCE = _BUILTIN_DEFAULT_SOURCE
@@ -157,10 +161,15 @@ EPOCH_MAP: dict[str, tuple[list[str], int | None, int | None]] = {
 # Prehistoric epochs not represented as rows in the dynasty table.
 # Bounds in BCE (negative AD years):
 #   旧石器 (Paleolithic):  ... → -10000   (open-ended start)
-#   新石器 (Neolithic):    -10000 → -2070 (传统'夏朝建立'年份)
-# A small gap (-2070 to -1989) exists between 新石器 end and the data's
-# 上古 begin (夏 -1989 in dynasty_clean.csv) — it reflects 夏商周断代工程
-# vs. 上图原始数据的差异, not a bug in this code.
+#   新石器 (Neolithic):    -10000 → -2070 (夏商周断代工程's 夏朝建立 year)
+# 新石器's -2070 end has always been the 断代工程 figure, so under the default
+# source — where 夏 also begins -2070 — the two meet exactly and every year is
+# covered. Under source="shl" the bare 上图 table starts 夏 at -1989, leaving
+# -2070..-1989 unmatched; that gap is a property of that source's chronology,
+# not a bug in this code.
+#
+# These brackets are NOT source-aware: no reference in scope dates the
+# Neolithic, so overlaying them would be inventing data.
 PREHISTORIC_EPOCHS: dict[str, tuple[float, float]] = {
     "旧石器": (float("-inf"), -10000.0),
     "新石器": (-10000.0, -2070.0),

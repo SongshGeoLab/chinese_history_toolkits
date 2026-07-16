@@ -14,18 +14,27 @@ here may need updating — adjust them, don't loosen the assertions.
 
 from __future__ import annotations
 
+import warnings
+
 import pandas as pd
 import pytest
 
 from chhiskit.core.dynasties import (
     _BP_REFERENCE,
+    _BUILTIN_DEFAULT_SOURCE,
     EPOCH_MAP,
     PREHISTORIC_EPOCHS,
+    SOURCES,
     AmbiguousCulturalPeriodError,
     CulturalPeriodMatch,
+    SourceFallbackWarning,
     _load_default_dynasty_table,
+    _load_table,
     get_age_from_cultural_period,
     get_cultural_periods_from_year,
+    get_default_source,
+    list_sources,
+    set_default_source,
 )
 
 # ---------------------------------------------------------------------------
@@ -222,8 +231,9 @@ class TestDynastyLevel:
         [
             ("清", (1616.0, 1911.0)),  # 清 starts at 天命 1616, not 1644
             ("唐", (618.0, 907.0)),
-            # 商: BCE; just exercises the negative-year path
-            ("商", (-1559.0, -1123.0)),
+            # 商: BCE; just exercises the negative-year path. Anchored to
+            # 夏商周断代工程 by the default source (上图 raw says -1559~-1123).
+            ("商", (-1600.0, -1046.0)),
             # 元: data has 至正 1341–1370 so end is 1370 (北元 spillover),
             # not the textbook 1368 — we anchor to the data, not lore.
             ("元", (1260.0, 1370.0)),
@@ -240,7 +250,7 @@ class TestDynastyLevel:
         assert get_age_from_cultural_period(cp, level="dynasty") == expected
 
     def test_dynasty_with_name_collision_returns_full_union(self):
-        """Known data quirk: ``dynasty="夏"`` matches BOTH 上古夏 (-1989)
+        """Known data quirk: ``dynasty="夏"`` matches BOTH 上古夏 (-2070)
         and the 隋末唐初 short-lived 夏 polities (~620s AD).
 
         Because ``level="dynasty"`` ignores the new ``dynasty_id`` column,
@@ -252,7 +262,7 @@ class TestDynastyLevel:
         changed dynasty-level disambiguation would be flagged.
         """
         begin, end = get_age_from_cultural_period("夏", level="dynasty")
-        assert begin == -1989.0  # ancient
+        assert begin == -2070.0  # ancient, per the default 断代工程 anchor
         assert end > 0  # AD, i.e. the 隋末 reuse leaks in
 
     def test_unknown_dynasty_raises_keyerror(self):
@@ -287,7 +297,9 @@ class TestEpochLevel:
             # 上古: dynasties in {夏, 商, 周, 西周, 东周, 春秋, 战国} but
             # cut by year_max=-221 — this is precisely how we exclude the
             # 隋末唐初 reuse of "夏" while keeping the real ancient 夏.
-            ("上古", (-1989.0, -221.0)),
+            # Begins at 夏 -2070 per the default 断代工程 anchor; the bare 上图
+            # table says -1989 (source="shl").
+            ("上古", (-2070.0, -221.0)),
         ],
         ids=["汉", "晋", "三国", "五代", "南北朝", "上古-clips-AD-夏"],
     )
@@ -446,12 +458,12 @@ class TestBpMode:
     @pytest.mark.parametrize(
         "cp, level, ad_expected, bp_expected",
         [
-            # 商: -1559..-1123 → BP 3509..3073. begin (older) > end (younger).
-            ("商", "dynasty", (-1559.0, -1123.0), (3509.0, 3073.0)),
+            # 商: -1600..-1046 → BP 3550..2996. begin (older) > end (younger).
+            ("商", "dynasty", (-1600.0, -1046.0), (3550.0, 2996.0)),
             # 清: 1616..1911 → BP 334..39.
             ("清", "dynasty", (1616.0, 1911.0), (334.0, 39.0)),
             # 上古夏 only (clipped by EPOCH_MAP year_max).
-            ("上古", "epoch", (-1989.0, -221.0), (3939.0, 2171.0)),
+            ("上古", "epoch", (-2070.0, -221.0), (4020.0, 2171.0)),
         ],
         ids=["商-pure-BCE", "清-pure-AD", "上古-spans-BCE-only"],
     )
@@ -874,7 +886,7 @@ class TestYearToCulturalPeriods:
         matches = get_cultural_periods_from_year(619)
         ancient = [m for m in matches if m.dynasty_id == "夏"]
         suixia = [m for m in matches if m.dynasty_id == "夏(窦建德)"]
-        assert ancient == []  # 上古 夏 ended -1559, NOT in 619
+        assert ancient == []  # 上古 夏 ended -1600, NOT in 619
         assert len(suixia) == 1
         assert suixia[0].dynasty == "夏"  # raw dynasty preserved
         assert suixia[0].monarchName == "窦建德"
@@ -923,6 +935,41 @@ class TestYearToCulturalPeriods:
         matches = get_cultural_periods_from_year(-10000)
         ids = {m.dynasty_id for m in matches}
         assert ids == {"旧石器", "新石器"}
+
+    def test_boundary_year_minus_2070_matches_neolithic_and_xia(self):
+        """Mirror of the -10000 test at the 新石器 / 夏 seam.
+
+        Under the default source 新石器 ends at -2070 and 夏 begins at -2070,
+        so both match — inclusive endpoints, same as every other seam. This
+        seam only exists because the default anchors 夏 to 断代工程; under
+        ``source="shl"`` the years don't meet at all (see
+        :meth:`test_no_gap_between_neolithic_and_ancient`).
+        """
+        ids = {m.dynasty_id for m in get_cultural_periods_from_year(-2070)}
+        assert ids == {"新石器", "夏"}
+
+    def test_no_gap_between_neolithic_and_ancient(self):
+        """No year falls between the end of 新石器 and the start of 夏.
+
+        This is the regression the multi-source work exists to fix. The bare
+        上图 table starts 夏 at -1989 while 新石器 ends at -2070 (already the
+        断代工程 figure), so -2069..-1990 matched nothing at all — a silent
+        81-year hole. The default source anchors 夏 to -2070 and closes it.
+
+        Pinned across the whole span rather than at one point, so a future
+        change to either bound has to confront the hole it reopens.
+        """
+        for year in range(-2069, -1989):
+            assert get_cultural_periods_from_year(year), f"no match for year {year}"
+
+    def test_shl_source_still_has_the_ancient_gap(self):
+        """The gap is a property of 上图's chronology, not a bug we hid.
+
+        ``source="shl"`` is the unmodified scrape, so the hole is still
+        there. Pinning it keeps us honest: the default closes the gap by
+        adopting 断代工程's dating, not by patching over the data.
+        """
+        assert get_cultural_periods_from_year(-2000, source="shl") == []
 
     # ---------- BP input ----------
 
@@ -997,7 +1044,7 @@ class TestYearToCulturalPeriods:
         "year, level_should_have",
         [
             (-3000, "新石器"),  # inside 新石器, before any 上图 row
-            (-1900, "夏"),  # 上古 夏 (-1989..-1559)
+            (-1900, "夏"),  # 上古 夏 (-2070..-1600)
             (619, "唐"),  # 隋末唐初, 唐 begins 618
             (1900, "清"),  # 清 (1616..1911)
         ],
@@ -1050,3 +1097,170 @@ class TestYearToCulturalPeriods:
         it, slice it, etc."""
         result = get_cultural_periods_from_year(1700)
         assert isinstance(result, list)
+
+
+class TestSources:
+    """``source`` selects which chronology overlays the 上图 base table.
+
+    上古 dating is contested scholarship, not data error, so the library
+    exposes the disagreement instead of settling it. Anchors here are pinned
+    to ``src/chhiskit/data/chronology/*.csv``; if those tables change, adjust
+    the anchors — don't loosen the assertions.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _restore_default_source(self):
+        """Undo any ``set_default_source`` so tests can't leak into each
+        other through module-level state."""
+        yield
+        set_default_source("default")
+
+    def test_default_source_anchors_ancient_to_xsz(self):
+        """Out of the box, 夏 follows 夏商周断代工程, not the raw scrape."""
+        assert _BUILTIN_DEFAULT_SOURCE == "xsz"
+        assert get_age_from_cultural_period("上古", level="epoch") == (-2070.0, -221.0)
+
+    def test_shl_returns_the_unmodified_scrape(self):
+        """``source="shl"`` is the escape hatch back to 上图 verbatim.
+
+        Users who need exactly what the library published before multi-source
+        (and anyone auditing against data.library.sh.cn) rely on this being
+        the untouched table.
+        """
+        assert get_age_from_cultural_period("上古", level="epoch", source="shl") == (
+            -1989.0,
+            -221.0,
+        )
+        assert get_age_from_cultural_period("商", level="dynasty", source="shl") == (
+            -1559.0,
+            -1123.0,
+        )
+
+    @pytest.mark.parametrize(
+        "source, expected",
+        [
+            ("shl", (-1989.0, -1559.0)),  # 上图 raw
+            ("xsz", (-2070.0, -1600.0)),  # 夏商周断代工程 2000
+            ("wgd", (-2100.0, -1600.0)),  # 万国鼎 1956 (約)
+        ],
+        ids=["shl-raw", "xsz-断代工程", "wgd-万国鼎"],
+    )
+    def test_each_source_reports_its_own_ancient_xia(self, source, expected):
+        """The three sources genuinely disagree about 夏 — that is the whole
+        point of the feature, so pin all three."""
+        rows = _load_table(source)
+        row = rows.loc[rows["dynasty_id"] == "夏"].iloc[0]
+        assert (row["beginYear"], row["endYear"]) == expected
+
+    def test_overlay_does_not_touch_era_rows(self):
+        """A source's claim about a polity must not rewrite its 年号.
+
+        万国鼎 says 清 1636~1911. Applied per-row that would restate 康熙 as
+        1636~1911 and destroy the era data, so overlays only land on
+        dynasty-level rows. This regression is why that restriction exists.
+        """
+        assert get_age_from_cultural_period("康熙", source="wgd") == (1662.0, 1722.0)
+        assert get_age_from_cultural_period("康熙", source="xsz") == (1662.0, 1722.0)
+
+    def test_source_id_column_records_provenance(self):
+        """Every row says which source its span came from, so callers can
+        tell an overlaid span from a fallback one."""
+        rows = _load_table("xsz")
+        assert rows.loc[rows["dynasty_id"] == "夏", "source_id"].iloc[0] == "xsz"
+        assert rows.loc[rows["dynasty_id"] == "清", "source_id"].iloc[0] == "shl"
+
+    def test_unknown_source_raises_keyerror(self):
+        """A typo'd source must fail loudly, not silently serve 上图."""
+        with pytest.raises(KeyError, match="unknown source"):
+            get_age_from_cultural_period("清", source="nonesuch")
+
+    def test_time_table_takes_precedence_over_source(self, synthetic_table):
+        """An explicit ``time_table`` is the caller's own data — a ``source``
+        can't overlay it (and must not warn about it)."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SourceFallbackWarning)
+            result = get_age_from_cultural_period(
+                "甲", level="period", time_table=synthetic_table, source="wgd"
+            )
+        assert result == (100.0, 120.0)
+
+    def test_set_default_source_changes_unqualified_lookups(self):
+        """The global default is a convenience over per-call ``source``."""
+        set_default_source("shl")
+        assert get_default_source() == "shl"
+        assert get_age_from_cultural_period("上古", level="epoch") == (-1989.0, -221.0)
+
+    def test_set_default_source_default_restores_builtin(self):
+        """``"default"`` resets rather than naming a fourth source."""
+        set_default_source("wgd")
+        set_default_source("default")
+        assert get_default_source() == _BUILTIN_DEFAULT_SOURCE
+
+    def test_list_sources_describes_every_selectable_source(self):
+        """``list_sources()`` is how a user discovers what a source covers
+        before trusting its numbers."""
+        sources = list_sources()
+        assert set(sources) == set(SOURCES)
+        for info in sources.values():
+            assert info.name and info.coverage and info.year > 0
+
+
+class TestSourceFallbackWarning:
+    """Falling back to 上图 is correct behaviour, but it must be visible.
+
+    Sources cover wildly different ground (断代工程: 4 polities; 万国鼎: 74;
+    neither: any 年号), so a fallback is routine. Serving 上图's numbers
+    silently under another source's name would misrepresent provenance.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _restore_default_source(self):
+        """Keep module-level default-source state out of other tests."""
+        yield
+        set_default_source("default")
+
+    @pytest.mark.parametrize("source", ["wgd", "xsz"], ids=["万国鼎", "断代工程"])
+    def test_explicit_source_without_the_entry_warns(self, source):
+        """康熙 exists in neither overlay, so both sources fall back."""
+        with pytest.warns(SourceFallbackWarning, match="falling back to 上图"):
+            assert get_age_from_cultural_period("康熙", source=source) == (
+                1662.0,
+                1722.0,
+            )
+
+    def test_warning_names_the_source_and_its_coverage(self):
+        """The message must let the caller judge whether the fallback is
+        acceptable, so it carries the source's coverage, not just a code."""
+        with pytest.warns(SourceFallbackWarning) as record:
+            get_age_from_cultural_period("康熙", source="xsz")
+        message = str(record[0].message)
+        assert "xsz" in message and SOURCES["xsz"].coverage in message
+
+    def test_explicit_source_with_the_entry_does_not_warn(self):
+        """No warning when the source actually answered."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SourceFallbackWarning)
+            assert get_age_from_cultural_period("周", level="dynasty", source="wgd") == (
+                -1027.0,
+                -256.0,
+            )
+
+    def test_unqualified_lookup_never_warns(self):
+        """The default source's fallback is by design, not a surprise —
+        warning on every 年号 lookup would be noise the user can't act on."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SourceFallbackWarning)
+            assert get_age_from_cultural_period("康熙") == (1662.0, 1722.0)
+
+    def test_shl_never_warns(self):
+        """shl IS the base table; it can't fall back to itself."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SourceFallbackWarning)
+            get_age_from_cultural_period("康熙", source="shl")
+
+    def test_set_default_source_makes_fallbacks_visible(self):
+        """A user who set a preference gets the same honesty as one who
+        passes ``source=`` per call."""
+        set_default_source("wgd")
+        with pytest.warns(SourceFallbackWarning):
+            get_age_from_cultural_period("康熙", source="wgd")
