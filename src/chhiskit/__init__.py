@@ -23,6 +23,8 @@ Scholars disagree about 上古 dating, so the chronology source is selectable::
 See :func:`list_sources` for what each source covers.
 """
 
+from importlib import metadata
+
 from chhiskit.core.dynasties import (
     EPOCH_MAP,
     PREHISTORIC_EPOCHS,
@@ -38,7 +40,18 @@ from chhiskit.core.dynasties import (
     set_default_source,
 )
 
-__version__ = "0.1.0"
+try:
+    # Single source of truth is [project] version in pyproject.toml, which
+    # release-please owns. Read it back from installed metadata rather than
+    # duplicating it here: release-please updates the distribution
+    # `chinese_history_toolkits`, but looks for `<package-name>/__init__.py`
+    # — and this package is imported as `chhiskit`, so it never found this
+    # literal and it silently drifted (0.1.0 here vs 0.1.1 in pyproject).
+    __version__ = metadata.version("chinese_history_toolkits")
+except metadata.PackageNotFoundError:  # pragma: no cover - source tree only
+    # Running straight from src/ without an install (pytest does this via
+    # pythonpath). There is no metadata to read; say so rather than guess.
+    __version__ = "0.0.0+unknown"
 
 __all__ = [
     "get_age_from_cultural_period",
