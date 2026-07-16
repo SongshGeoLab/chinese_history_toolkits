@@ -23,6 +23,14 @@ jobs:
         with:
           release-type: python
           package-name: chinese_history_toolkits
+          # Pre-1.0 semantics: a breaking change bumps the MINOR version, not
+          # major. Without this the default (false) would take the first `feat!`
+          # straight to 1.0.0 — declaring API stability we haven't committed to.
+          # Note these must live here, not in release-please-config.json: that
+          # file is manifest-mode config while this job passes non-manifest
+          # inputs, so it is never read (see memory-bank/progress.md).
+          bump-minor-pre-major: true
+          bump-patch-for-minor-pre-major: false
 
   # Publish to PyPI
   publish-pypi:
