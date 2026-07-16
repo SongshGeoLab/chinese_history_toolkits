@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.2.0](https://github.com/SongshGeoLab/chinese_history_toolkits/compare/v0.1.1...v0.2.0) (2026-07-16)
+
+
+### Features
+
+* **claude:** add CLAUDE.md and .claude skills scaffolding ([aa4017b](https://github.com/SongshGeoLab/chinese_history_toolkits/commit/aa4017b01dee45e8004c55f0e214085651b8481f))
+
+
+### Bug Fixes
+
+* **ci:** repair docs workflow branch and mkdocs config ([e7df170](https://github.com/SongshGeoLab/chinese_history_toolkits/commit/e7df170ce3c1b2b1168f30a9fb2ace661728e13c))
+
 ## [0.1.1](https://github.com/SongshGeoLab/chinese_history_toolkits/compare/v0.1.0...v0.1.1) (2026-05-06)
 
 
