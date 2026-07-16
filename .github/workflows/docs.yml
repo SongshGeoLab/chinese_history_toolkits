@@ -2,7 +2,7 @@ name: Deploy Docs
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -19,35 +19,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # mkdocs-git-revision-date-localized needs full history
+          fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install uv
-        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+        uses: astral-sh/setup-uv@v5
 
       - name: Install dependencies
-        run: |
-          source $HOME/.cargo/env
-          uv sync --all-extras
+        run: uv sync --all-extras
 
-      - name: Build documentation (en + zh)
+      - name: Build documentation (en + zh via mkdocs-static-i18n)
         run: |
-          source $HOME/.cargo/env
           # Clean site directory to ensure fresh build
           rm -rf site
-          # Build English documentation (outputs to site/)
-          uv run mkdocs build -f mkdocs.en.yml
-          # Build Chinese documentation (outputs to site/zh/)
-          uv run mkdocs build -f mkdocs.zh.yml
-          # Verify both versions were built
+          # Single config: the i18n plugin emits en at / and zh at /zh/
+          uv run mkdocs build
           ls -la site/
-          ls -la site/zh/ || echo "Warning: Chinese docs not found"
+          ls -la site/zh/
 
       - name: Setup Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -26,5 +26,12 @@ from _pytest.logging import LogCaptureFixture
 from _pytest.monkeypatch import MonkeyPatch
 from pytest_mock.plugin import MockerFixture
 
-Before you begin, carefully read all documents in .cursor/cache/
+Before you begin, carefully read all documents in memory-bank/ (architecture.md,
+model-design.md, tech-stack.md, progress.md). This is the shared persistent
+context, read by both Cursor and Claude Code.
+
+The root CLAUDE.md is the authoritative source for coding standards and the
+skill/workflow index; this file is kept in sync with it. If the two ever
+diverge, CLAUDE.md wins.
+
 Avoid using "try...except" syntax to prevent exceptions from being silenced.
