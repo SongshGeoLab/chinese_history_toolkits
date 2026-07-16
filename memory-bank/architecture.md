@@ -60,3 +60,19 @@ Cleaning rules live in `clean_dynasties.py`; the API never re-validates or re-cl
 - Prehistoric epochs (`旧石器`, `新石器`) are NOT rows in the CSV — they live in `PREHISTORIC_EPOCHS` and short-circuit before any DataFrame work.
 - `EPOCH_MAP` aggregates dynasty-level rows into meta-epochs (`汉`, `三国`, `南北朝`, `上古`, …) with optional year bounds for disambiguation.
 - All cleaning side-effects are observable: every modified row → one `RawDataModifiedWarning` to stderr **and** one row in `dynasty_drops.md`.
+
+## Packaging boundary
+
+`data/dynasties/` (repo root) is **dev-only** — raw, issues, drops, and the clean
+CSV as pipeline output. The runtime package carries its own copy at
+`src/chhiskit/data/dynasties/dynasty_clean.csv`, which is what ships in the wheel
+and what `dynasties.py` resolves via `Path(__file__).parent.parent`. A
+pip-installed user never touches the repo-level `data/`.
+
+## AI collaboration layer
+
+- `CLAUDE.md` — authoritative coding standards + skill index.
+- `.claude/skills/` — upgrade-project, update-memory-bank, quality-check, commit.
+  `.claude/recommended-skills.md` lists the external pack.
+- `memory-bank/` — shared persistent context (this directory), read by both Claude
+  Code and Cursor (`.cursor/rules/cursorrules.mdc` points here).

@@ -20,11 +20,45 @@ Usage:
 - **Tests**: 103 passing in `tests/test_dynasties.py` (one `Test*` class per behavior cluster, parametrized cases with explicit `ids`).
 - **Docstring coverage**: 100% on `src/chhiskit/core/dynasties.py` (interrogate ≥ 80% gate passing).
 - **Docs**: bilingual user docs under `docs/{en,zh}/`; root `README.md` + `README.zh.md` rewritten as project intro.
+- **Template alignment (Python-Project-Template v1.6.0)**: adopted the Claude Code
+  workflow — added `CLAUDE.md` + `.claude/` (4 skills, settings, recommended-skills),
+  moved the memory bank from `.cursor/cache/` to this top-level `memory-bank/`
+  (shared with Cursor), and dropped poetry for hatchling + uv-only.
+- **Removed** `scripts/configure_project.py` + `scripts/locales/`: one-shot template
+  scaffolding, long since run. It had rotted into a hazard — `make setup` still
+  called it, and with the `songshgeo`/`Template` sentinels gone it would only blank
+  `CHANGELOG.md` and overwrite `README.md`. `make setup` now just syncs deps.
+- **Fixed docs CI, which had never run once**: it triggered on `main` (this repo is
+  `master`) and built `mkdocs.en.yml`/`mkdocs.zh.yml`, deleted back when we moved to
+  the i18n plugin. Now a single `uv run mkdocs build` on `master`.
+- **Added `tests.yml`**: pytest matrix 3.10–3.13. The 103 tests had never run in CI.
 
 ## Open questions / next steps
 
 - **Dynasty-level disambiguation by `dynasty_id`**: currently `level="dynasty"` for `"夏"` returns the union span `(-1989, 623)`. The escape hatch is `level="epoch"` with `"上古"`, but a more direct API would be welcome. *(Pinned by a test; change deliberately.)*
 - **5th E-row**: 南诏上元 (`784~?`) is intentionally left as NaN; should be filled if a documented end is found, otherwise stays as the function's NaN-end test fixture.
+- **release-please wiring is inconsistent** (pre-existing, releases still work):
+  `release-please-config.json` is a manifest-mode config but there is no
+  `.release-please-manifest.json`, while `release-please.yml` passes the
+  non-manifest `release-type`/`package-name` inputs — so the config file is
+  effectively ignored. Worth reconciling, deliberately out of scope for the
+  v1.6.0 alignment.
+- **`release-please.yml` publish step** sets `UV_PYPI_TOKEN`, which is not a real
+  uv variable (uv reads `UV_PUBLISH_TOKEN`) — but PyPI trusted publishing is
+  configured for this repo, so the token path is likely vestigial. Confirm on the
+  next release, then drop the token env.
+
+## Deliberate deviations from the template
+
+Recorded so a future template sync doesn't "helpfully" revert them:
+
+- **Docs use a single `mkdocs.yml` + `mkdocs-static-i18n`**, not the template's
+  `mkdocs.en.yml` / `mkdocs.zh.yml` pair (which are byte-identical duplicates
+  upstream). Ours is the newer, simpler setup.
+- **`setup-project` skill is not installed** — it only serves a freshly cloned
+  template, and it would call the `configure_project.py` we deleted.
+- **`tests.yml` exists here but not upstream.** Worth contributing back to
+  Python-Project-Template.
 
 ## Packaging
 
@@ -42,3 +76,6 @@ Usage:
 - `docs/index{,.zh}.md`, `docs/doc/*{,.zh}.md` (rewritten + reorganized for `mkdocs-static-i18n`)
 - `mkdocs.yml` (single config; `mkdocs.en.yml` / `mkdocs.zh.yml` deleted in favor of i18n plugin)
 - Root `README.md`, `README.zh.md` (rewritten)
+- `CLAUDE.md`, `.claude/**` (new); `memory-bank/**` (moved from `.cursor/cache/`)
+- `pyproject.toml` (poetry → hatchling), `makefile` (uv-only)
+- `.github/workflows/{docs.yml,tests.yml}`
