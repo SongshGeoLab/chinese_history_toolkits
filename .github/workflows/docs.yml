@@ -45,6 +45,11 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          # Turn Pages on if it isn't already (a fresh clone/fork has it off,
+          # and the action hard-fails with "Get Pages site failed" rather than
+          # enabling it). Idempotent once enabled.
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

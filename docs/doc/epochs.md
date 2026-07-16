@@ -32,7 +32,16 @@ Hand-coded brackets, NOT in the dynasty CSV. The function short-circuits before 
 | `旧石器` (Paleolithic) | `(-inf, -10000.0)` — open-ended start |
 | `新石器` (Neolithic) | `(-10000.0, -2070.0)` — upper bound is the conventional 夏朝建立 (per 夏商周断代工程) |
 
-The 81-year gap between `新石器` end (`-2070`) and the data's `夏` start (`-1989`) is intentional — it reflects the difference between the 夏商周断代工程 conventional date and the 上图 raw record. Not a bug.
+`新石器`'s `-2070` end has always been the 夏商周断代工程 figure. Under the
+default source, where `夏` also begins `-2070`, the two meet exactly and no
+year falls between them.
+
+Under `source="shl"` (the raw 上图 record) `夏` begins at `-1989` instead, so
+`-2069..-1990` matches nothing. That 81-year gap is a property of 上图's
+chronology, not a bug — see [Chronology sources](sources.md).
+
+These brackets are **not** source-aware: no reference in scope dates the
+Neolithic, so overlaying them would be inventing data.
 
 ### Open-ended begin in BP mode
 

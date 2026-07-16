@@ -15,8 +15,17 @@ Both consume the cleaned CSV produced by
 ``scripts/dynasties/clean_dynasties.py`` (which already drops F1 truncated
 duplicates, merges F2 split-spans, hand-fills 4 of 5 ``E:missing-year``
 rows, and adds a disambiguating ``dynasty_id`` column).
+
+Chronology sources
+------------------
+Scholars disagree about 上古 (pre-Qin) dating, and the disagreement is real
+scholarship rather than data error — so this module does not pick a winner on
+the caller's behalf. 上图 is the base table (the only one with full coverage);
+a *source* overlays its own spans on top of it, falling back to 上图 wherever
+it is silent. See :data:`SOURCES` and :func:`set_default_source`.
 """
 
+import warnings
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -31,7 +40,80 @@ import pandas as pd
 _DEFAULT_TABLE_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "dynasties" / "dynasty_clean.csv"
 )
+_CHRONOLOGY_DIR = Path(__file__).resolve().parent.parent / "data" / "chronology"
 _BP_REFERENCE = 1950
+
+
+class SourceInfo(NamedTuple):
+    """Descriptor for a chronology source.
+
+    Attributes:
+        name: Human-readable name.
+        year: Publication year of the underlying reference.
+        overlay: Overlay CSV filename in ``data/chronology/``; ``None`` for
+            the bare 上图 base table.
+        coverage: What the source actually pronounces on — sources differ
+            wildly here, which is why every one of them falls back to 上图.
+    """
+
+    name: str
+    year: int
+    overlay: str | None
+    coverage: str
+
+
+#: Selectable chronology sources. ``"shl"`` is the base table; every other
+#: source overlays it and falls back to it. ``"default"`` is an alias
+#: resolved via :data:`_DEFAULT_SOURCE`.
+SOURCES: dict[str, SourceInfo] = {
+    "shl": SourceInfo(
+        "上海图书馆开放数据平台",
+        2024,
+        None,
+        "朝代 + 年号 + 帝王, 全覆盖 (854 行) — 但上古部分混用了两套编年体系",
+    ),
+    "xsz": SourceInfo(
+        "夏商周断代工程",
+        2000,
+        "xsz.csv",
+        "仅夏/商/周/东周; 其余回落上图",
+    ),
+    "wgd": SourceInfo(
+        "万国鼎《中国历史纪年表》(中华书局)",
+        1956,
+        "wanguoding.csv",
+        "仅国号/朝代级起讫 (74 条); 年号级回落上图",
+    ),
+}
+
+#: The source used when a caller passes neither ``source`` nor calls
+#: :func:`set_default_source`. 上图 anchored to 断代工程: it closes the
+#: -2070..-1989 gap between 新石器 and 夏 that the bare 上图 table leaves open,
+#: and repairs 上图's internal split (its 周 starts -1123 on the old dating
+#: while its own 西周 starts -1046 on 断代工程's). Callers wanting the
+#: unmodified scrape pass ``source="shl"``.
+_BUILTIN_DEFAULT_SOURCE = "xsz"
+
+#: The currently configured default; see :func:`set_default_source`.
+_DEFAULT_SOURCE = _BUILTIN_DEFAULT_SOURCE
+
+Source = Literal["default", "shl", "xsz", "wgd"]
+
+
+class SourceFallbackWarning(UserWarning):
+    """Emitted when an explicitly requested source has nothing to say about a
+    query and the answer therefore comes from the 上图 base table.
+
+    Sources overlay 上图 rather than replacing it, and they cover wildly
+    different ground: 断代工程 pronounces on four polities, 万国鼎 on 74, and
+    neither covers 年号 at all. Asking 万国鼎 for 康熙 yields 上图 data — which
+    is the intended behaviour, but silently returning another source's numbers
+    under the requested source's name would misrepresent provenance.
+
+    Not emitted for the default source, whose fallback is by design rather
+    than a surprise.
+    """
+
 
 # Defense-in-depth: clean.csv already drops these (see scripts/dynasties/
 # clean_dynasties.py F1 step), but the filter is kept so a fall-back to the
@@ -80,10 +162,15 @@ EPOCH_MAP: dict[str, tuple[list[str], int | None, int | None]] = {
 # Prehistoric epochs not represented as rows in the dynasty table.
 # Bounds in BCE (negative AD years):
 #   旧石器 (Paleolithic):  ... → -10000   (open-ended start)
-#   新石器 (Neolithic):    -10000 → -2070 (传统'夏朝建立'年份)
-# A small gap (-2070 to -1989) exists between 新石器 end and the data's
-# 上古 begin (夏 -1989 in dynasty_clean.csv) — it reflects 夏商周断代工程
-# vs. 上图原始数据的差异, not a bug in this code.
+#   新石器 (Neolithic):    -10000 → -2070 (夏商周断代工程's 夏朝建立 year)
+# 新石器's -2070 end has always been the 断代工程 figure, so under the default
+# source — where 夏 also begins -2070 — the two meet exactly and every year is
+# covered. Under source="shl" the bare 上图 table starts 夏 at -1989, leaving
+# -2070..-1989 unmatched; that gap is a property of that source's chronology,
+# not a bug in this code.
+#
+# These brackets are NOT source-aware: no reference in scope dates the
+# Neolithic, so overlaying them would be inventing data.
 PREHISTORIC_EPOCHS: dict[str, tuple[float, float]] = {
     "旧石器": (float("-inf"), -10000.0),
     "新石器": (-10000.0, -2070.0),
@@ -166,6 +253,134 @@ def _load_default_dynasty_table() -> pd.DataFrame:
     return df
 
 
+def resolve_source(source: str | None) -> str:
+    """Resolve ``None``/``"default"`` to the configured default source.
+
+    Args:
+        source: A key of :data:`SOURCES`, ``"default"``, or ``None``.
+
+    Returns:
+        A concrete key of :data:`SOURCES`.
+
+    Raises:
+        KeyError: If ``source`` names no known source.
+    """
+    if source is None or source == "default":
+        return _DEFAULT_SOURCE
+    if source not in SOURCES:
+        raise KeyError(
+            f"unknown source: {source!r}; available: {sorted(SOURCES)} (+ 'default')"
+        )
+    return source
+
+
+@lru_cache(maxsize=len(SOURCES) + 1)
+def _load_table(source: str) -> pd.DataFrame:
+    """Return the 上图 base table with ``source``'s overlay applied.
+
+    Adds a ``source_id`` column recording, per row, which source the span
+    actually came from. Overlays are matched on ``dynasty_id`` — the
+    disambiguated polity key — so 上古夏 and 隋末's 夏(窦建德) never collide.
+
+    Applying overlays here, at the single load point, means every downstream
+    behaviour (``period``/``dynasty``/``epoch`` lookup, :data:`EPOCH_MAP`
+    aggregation, year search, BP conversion) becomes source-aware for free.
+
+    **Only dynasty-level rows** (empty ``reignTitle``) are overlaid. A source
+    saying 「清 1636~1911」 is making a claim about the polity, not about each
+    of its 年号: applying it per-row would rewrite 康熙 to 1636~1911 and
+    destroy the era data. The 上古 rows this feature exists for have no 年号
+    rows at all, so their overlay is exact.
+
+    A consequence worth knowing: ``level="dynasty"`` unions a polity's rows,
+    so where 上图 carries an era row starting earlier than the overlay's
+    begin (清's 天命 1616 vs 万国鼎's 1636 国号改称), the union still reports
+    the earlier year. The overlay is not lost — it is the union semantics
+    reporting a real tension between the sources.
+
+    Args:
+        source: A concrete key of :data:`SOURCES`.
+
+    Returns:
+        A table with the base schema plus ``source_id``. Cached per source.
+    """
+    df = _load_default_dynasty_table().copy()
+    df["source_id"] = "shl"
+    overlay_file = SOURCES[source].overlay
+    if overlay_file is None:
+        return df
+
+    overlay = pd.read_csv(
+        _CHRONOLOGY_DIR / overlay_file, dtype=str, keep_default_na=False, na_values=[""]
+    )
+    spans = {
+        r["dynasty_id"]: (
+            pd.to_numeric(r["beginYear"], errors="coerce"),
+            pd.to_numeric(r["endYear"], errors="coerce"),
+        )
+        for _, r in overlay.iterrows()
+    }
+    is_summary = df["reignTitle"].isna() | (df["reignTitle"] == "")
+    hit = df["dynasty_id"].isin(spans) & is_summary
+    df.loc[hit, "beginYear"] = df.loc[hit, "dynasty_id"].map(lambda k: spans[k][0])
+    df.loc[hit, "endYear"] = df.loc[hit, "dynasty_id"].map(lambda k: spans[k][1])
+    df.loc[hit, "source_id"] = source
+    return df
+
+
+def set_default_source(source: Source) -> None:
+    """Set the source used when a caller passes no ``source``.
+
+    Args:
+        source: A key of :data:`SOURCES`, or ``"default"`` to restore the
+            built-in default (上图 anchored to 断代工程).
+
+    Raises:
+        KeyError: If ``source`` names no known source.
+    """
+    global _DEFAULT_SOURCE
+    _DEFAULT_SOURCE = (
+        _BUILTIN_DEFAULT_SOURCE if source == "default" else resolve_source(source)
+    )
+
+
+def get_default_source() -> str:
+    """Return the source currently used when no ``source`` is passed."""
+    return _DEFAULT_SOURCE
+
+
+def list_sources() -> dict[str, SourceInfo]:
+    """Return the selectable sources and what each one covers."""
+    return dict(SOURCES)
+
+
+def _warn_if_fallback(matched: pd.DataFrame, source: str | None, cp: str) -> None:
+    """Warn when an explicitly requested source contributed nothing.
+
+    Silent only when the caller expressed no preference (``source is None``):
+    the default source's fallback is by design, and warning on every 年号
+    lookup would be noise. An explicit request is a different matter — the
+    caller asked for that source's numbers and is getting 上图's.
+
+    Args:
+        matched: The rows the query matched, carrying ``source_id``.
+        source: The source as the caller passed it (``None`` = unspecified).
+        cp: The queried name, for the message.
+    """
+    if source is None or matched.empty or "source_id" not in matched.columns:
+        return
+    resolved = resolve_source(source)
+    if resolved == "shl" or (matched["source_id"] == resolved).any():
+        return
+    info = SOURCES[resolved]
+    warnings.warn(
+        f"source={resolved!r} ({info.name}) has no entry for {cp!r}; "
+        f"falling back to 上图 base data. That source covers: {info.coverage}",
+        SourceFallbackWarning,
+        stacklevel=3,
+    )
+
+
 def _coerce_dynasty_table(df: pd.DataFrame) -> pd.DataFrame:
     """Return a copy of ``df`` with ``beginYear`` / ``endYear`` coerced
     to numeric. Used when the caller passes their own ``time_table`` —
@@ -188,6 +403,7 @@ def get_age_from_cultural_period(
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
     aliases: Mapping[str, Iterable[str]] | None = None,
+    source: Source | None = None,
 ) -> tuple[float, float]:
     """Return ``(begin, end)`` years for a cultural-period name.
 
@@ -216,6 +432,11 @@ def get_age_from_cultural_period(
             maps to multiple canonicals raises ``ValueError``; an
             unknown name passes through unchanged so the downstream
             mismatch surfaces as a normal ``KeyError``.
+        source: Chronology source (see :data:`SOURCES`). ``None`` uses the
+            configured default. Sources overlay 上图 and fall back to it; an
+            explicit source that has nothing to say about ``cultural_period``
+            emits :class:`SourceFallbackWarning`. Ignored when ``time_table``
+            is given, since the caller then supplies the data outright.
 
     Returns:
         ``(begin_year, end_year)``. AD mode: ``begin <= end``. BP mode:
@@ -244,7 +465,7 @@ def get_age_from_cultural_period(
         return begin, end
 
     df = (
-        _load_default_dynasty_table()
+        _load_table(resolve_source(source))
         if time_table is None
         else _coerce_dynasty_table(time_table)
     )
@@ -281,6 +502,9 @@ def get_age_from_cultural_period(
     if matched.empty:
         raise KeyError(f"no entry found for level={level} cultural_period={cp!r}")
 
+    if time_table is None:
+        _warn_if_fallback(matched, source, cp)
+
     begin = matched["beginYear"].min()
     end = matched["endYear"].max()
     if pd.isna(begin) or pd.isna(end):
@@ -300,6 +524,7 @@ def get_cultural_periods_from_year(
     *,
     anno_domini: bool = True,
     time_table: pd.DataFrame | None = None,
+    source: Source | None = None,
 ) -> list[CulturalPeriodMatch]:
     """Inverse of :func:`get_age_from_cultural_period`.
 
@@ -323,6 +548,12 @@ def get_cultural_periods_from_year(
             ``dynasty_clean.csv``. ``_KNOWN_BAD_URIS`` is *not* filtered
             from user-supplied tables (matches the existing convention
             in :func:`get_age_from_cultural_period`).
+        source: Chronology source (see :data:`SOURCES`). ``None`` uses the
+            configured default. Unlike
+            :func:`get_age_from_cultural_period`, no fallback warning is
+            emitted here: a year search spans the whole table, so partial
+            coverage is inherent rather than surprising — read ``source_id``
+            on the matches to see where each span came from.
 
     Returns:
         List of :class:`CulturalPeriodMatch`, sorted by
@@ -362,9 +593,9 @@ def get_cultural_periods_from_year(
                 )
             )
 
-    # Data-backed: dynasty_clean.csv (or caller's override).
+    # Data-backed: dynasty_clean.csv + source overlay (or caller's override).
     df = (
-        _load_default_dynasty_table()
+        _load_table(resolve_source(source))
         if time_table is None
         else _coerce_dynasty_table(time_table)
     )

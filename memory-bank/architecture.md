@@ -35,18 +35,47 @@ data.library.sh.cn  (上海图书馆开放数据平台)
    data/dynasties/dynasty_clean.csv       (854 rows; downstream-authoritative)
    data/dynasties/dynasty_drops.md        (per-row audit with 上图 URI links)
         │
-        ▼  src/chhiskit/core/dynasties.py  (runtime, reads only dynasty_clean.csv)
+        ▼  src/chhiskit/core/dynasties.py  (runtime)
         │
-   get_age_from_cultural_period(cp, level, anno_domini, time_table, aliases)
-   get_cultural_periods_from_year(year, anno_domini, time_table)
+   get_age_from_cultural_period(cp, level, anno_domini, time_table, aliases, source)
+   get_cultural_periods_from_year(year, anno_domini, time_table, source)
 ```
+
+## Chronology cross-check (dev-only, needs the book)
+
+```
+万国鼎《中国历史纪年表》epub   (私人藏书, 不入库; CHHISKIT_WANGUODING_EPUB)
+        │
+        ▼  scripts/dynasties/parse_wanguoding.py
+        │
+   data/dynasties/reference_raw/wanguoding_index.csv   (gitignored)
+        │
+        ▼  scripts/dynasties/crosscheck_chronology.py   (+ dynasty_clean.csv)
+        │
+   data/dynasties/chronology_crosscheck.md             (committed; 派生结论)
+   src/chhiskit/data/chronology/wanguoding.csv         (committed; 打包)
+```
+
+The overlay is **committed**, so a clone without the book still builds the wheel
+and still ships the 万国鼎 source — only *regenerating* it needs the book. That
+is what keeps the copyright constraint satisfiable: only facts (name + years +
+provenance) cross into the package, never the book's prose or index arrangement.
+
+## Source overlays (runtime)
+
+上图 is the base table; `src/chhiskit/data/chronology/{xsz,wanguoding}.csv`
+overlay it, keyed on `dynasty_id`, applied in `_load_table(source)` — the single
+load point, which is why every downstream behaviour became source-aware without
+touching the query logic. Overlays land only on dynasty-level rows (empty
+`reignTitle`), so a polity-level claim never rewrites its 年号.
 
 ## Module boundaries
 
 | Module | Owns | Does NOT own |
 |---|---|---|
-| `scripts/dynasties/` | Build-time: HTTP, validation, cleaning, audit-doc generation | Runtime queries |
-| `src/chhiskit/core/dynasties.py` | Runtime API. Reads `dynasty_clean.csv` only | Cleaning rules, validation logic |
+| `scripts/dynasties/` | Build-time: HTTP, validation, cleaning, audit-doc generation, chronology cross-check | Runtime queries |
+| `src/chhiskit/core/dynasties.py` | Runtime API. Reads `dynasty_clean.csv` + source overlays | Cleaning rules, validation logic, reference parsing |
+| `src/chhiskit/data/chronology/` | Packaged overlays: what each external source claims | 上图 base data |
 | `data/dynasties/` | Versioned artifacts (raw + clean + audit) | Logic |
 | `tests/test_dynasties.py` | API behavior contracts pinned to `dynasty_clean.csv` | Pipeline-stage tests |
 

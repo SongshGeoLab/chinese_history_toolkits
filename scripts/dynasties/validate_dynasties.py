@@ -15,9 +15,9 @@ import csv
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "dynasties.json"
-OUT = ROOT / "data" / "dynasty_issues.csv"
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "data" / "dynasties" / "dynasties.json"
+OUT = ROOT / "data" / "dynasties" / "dynasty_issues.csv"
 
 ONT = "http://www.library.sh.cn/ontology"
 LABEL = "http://bibframe.org/vocab/label"

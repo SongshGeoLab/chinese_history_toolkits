@@ -17,9 +17,9 @@ copyright: Copyright &copy; 2024 SongshGeo
 nav:
   - Home: index.md
   - Quick Start: doc/quick-start.md
-  - Data Pipeline: doc/data-pipeline.md
   - API Reference: doc/api-reference.md
   - Epochs Reference: doc/epochs.md
+  - Chronology Sources: doc/sources.md
 
 theme:
   name: material
@@ -93,9 +93,9 @@ plugins:
           nav_translations:
             Home: 主页
             Quick Start: 快速开始
-            Data Pipeline: 数据流水线
             API Reference: API 参考
             Epochs Reference: 历史时期参考
+            Chronology Sources: 数据源
 
 extra:
   social:

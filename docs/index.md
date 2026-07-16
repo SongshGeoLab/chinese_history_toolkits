@@ -5,8 +5,8 @@ Map any year to its Chinese dynasty / reign-era / epoch — and back. Built on t
 !!! info "What you get"
     - 🏛️ **Two-way lookup** — name → `(begin, end)` years; year → list of parallel polities.
     - 🪨 **Full timeline** — 旧石器 / 新石器 prehistoric brackets through 清.
-    - ✨ **Pre-cleaned data** — F1 truncations dropped, F2 split-spans merged, missing years hand-filled, ancient names disambiguated (`夏(窦建德)` ≠ `夏`).
-    - 📜 **Auditable** — every cleaning decision traces back to a 上图 URI in `dynasty_drops.md`.
+    - 📚 **Selectable chronology** — 上古 dating is contested scholarship; pick the source you trust.
+    - 🧭 **Disambiguated** — reused names resolve correctly (`夏(窦建德)` ≠ 上古 `夏`); an ambiguous 年号 raises rather than guessing.
     - 🌐 **Alias-friendly** — pass an `aliases` map so `Neolithic` / `Kangxi` / `Tang` resolve correctly.
 
 ## Two-minute taste
@@ -33,7 +33,7 @@ chhiskit.get_age_from_cultural_period("新石器", level="epoch")
 
 # BP convention (radiocarbon, 1950 reference)
 chhiskit.get_age_from_cultural_period("商", level="dynasty", anno_domini=False)
-# → (3509.0, 3073.0)   # older first, in BP
+# → (3550.0, 2996.0)   # older first, in BP
 
 # Foreign-language aliases
 chhiskit.get_age_from_cultural_period(
@@ -46,17 +46,16 @@ chhiskit.get_age_from_cultural_period(
 ## Where to next
 
 - 📖 [Quick Start](doc/quick-start.md) — install & run your first lookup
-- 🧹 [Data Pipeline](doc/data-pipeline.md) — how raw 上图 data becomes `dynasty_clean.csv`
 - 📚 [API Reference](doc/api-reference.md) — every parameter, with worked examples
 - 🗺️ [Epochs Reference](doc/epochs.md) — `EPOCH_MAP` + `PREHISTORIC_EPOCHS`
+- 🕰️ [Chronology Sources](doc/sources.md) — which source says what, and how to pick
 
-## Data lineage
+## Data attribution
 
-```
-data.library.sh.cn  ─►  dynasty_temporal.csv (879)
-                              │
-                              ├─► dynasty_issues.csv (189 flagged)
-                              │
-                              └─► dynasty_clean.csv (854) ◄── what you query
-                                  dynasty_drops.md (audit)
-```
+| Source | Used for |
+|---|---|
+| [上海图书馆开放数据平台](https://data.library.sh.cn/dynasty/) | Base table — 朝代 / 年号 / 帝王 |
+| 夏商周断代工程 (2000) | 上古 chronology (`source="xsz"`, default) |
+| 万国鼎《中国历史纪年表》(中华书局, 1956) | 国号 / 朝代 spans (`source="wgd"`) |
+
+Data ships with the package — no network call at runtime.

@@ -9,23 +9,23 @@
 [![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.13-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-mkdocs--material-purple)](https://songshgeolab.github.io/chinese_history_toolkits/)
-[![Tests](https://img.shields.io/badge/tests-103%20passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-125%20passing-brightgreen)]()
 [![Doc coverage](https://img.shields.io/badge/docstrings-100%25-brightgreen)]()
 
 </div>
 
 ---
 
-Built on the [Shanghai Library open data platform](https://data.library.sh.cn/dynasty/) (879 raw records), with a transparent cleaning pipeline so every change traces back to the source — and a typed, dependency-light Python API on top.
+A typed, dependency-light Python API for Chinese historical chronology: look up any 年号 / 朝代 / 历史时期 by name or by year, from the Paleolithic through 清.
 
 ## ✨ Features
 
 - 🔁 **Two-way lookup** — name → `(begin, end)` years; year → list of all parallel polities.
 - 🪨 **Full timeline** — 旧石器 / 新石器 prehistoric brackets through 清.
-- 🧹 **Pre-cleaned data** — F1 truncations dropped, F2 split-spans merged, missing endYears hand-filled, ancient-name reuses disambiguated (`夏(窦建德)` ≠ `夏`).
-- 📜 **Auditable** — every cleaning decision is one row in [`dynasty_drops.md`](data/dynasties/dynasty_drops.md) with a clickable upstream URI; every modification at clean time emits one `RawDataModifiedWarning`.
+- 📚 **Selectable chronology** — 上古 dating is contested scholarship, so pick the source you trust: 上海图书馆, 夏商周断代工程, or 万国鼎《中国历史纪年表》.
+- 🧭 **Disambiguated** — reused names resolve correctly (`夏(窦建德)` ≠ 上古 `夏`), and an ambiguous 年号 raises rather than guessing.
 - 🌐 **Alias-friendly** — pass `aliases={"新石器": {"Neolithic", "Neo"}}` to accept foreign-language input.
-- ⚡ **Lightweight** — only `pandas` at runtime; data ships in the repo, no network needed.
+- ⚡ **Lightweight** — only `pandas` at runtime; data ships with the package, no network needed.
 
 ## 🚀 Quickstart
 
@@ -55,7 +55,7 @@ chhiskit.get_age_from_cultural_period("新石器", level="epoch")             # 
 
 # BP convention (radiocarbon, 1950 reference)
 chhiskit.get_age_from_cultural_period("商", level="dynasty", anno_domini=False)
-# → (3509.0, 3073.0)
+# → (3550.0, 2996.0)
 
 # Foreign aliases
 chhiskit.get_age_from_cultural_period(
@@ -65,33 +65,32 @@ chhiskit.get_age_from_cultural_period(
 # → (-10000.0, -2070.0)
 ```
 
-## 🏗️ Architecture at a glance
+## 📚 Choosing a chronology
 
+Scholars disagree about 上古 dating — the disagreement is real scholarship, not
+data error — so this library lets you pick rather than deciding for you:
+
+```python
+chhiskit.get_age_from_cultural_period("夏", level="epoch")                 # → (-2070.0, ...)  夏商周断代工程 (default)
+chhiskit.get_age_from_cultural_period("夏", level="epoch", source="shl")   # → (-1989.0, ...)  上海图书馆
+chhiskit.get_age_from_cultural_period("夏", level="epoch", source="wgd")   # → (-2100.0, ...)  万国鼎 1956
+
+chhiskit.set_default_source("shl")   # or set a preference once
+chhiskit.list_sources()              # what each source covers
 ```
-data.library.sh.cn  ─►  scrape  ─►  validate  ─►  clean  ─►  dynasty_clean.csv (854)
-                                                              dynasty_drops.md   (audit)
-                                                                       │
-                                                                       ▼
-                                                       src/chhiskit/core/dynasties.py
-                                                       (runtime API, two functions)
-```
 
-| Stage | Script | Output |
-|---|---|---|
-| scrape | `scripts/dynasties/scrape_dynasty.py` | `dynasty_temporal.csv` (879 rows) |
-| validate | `scripts/dynasties/validate_dynasties.py` | `dynasty_issues.csv` (189 flagged) |
-| clean | `scripts/dynasties/clean_dynasties.py` | `dynasty_clean.csv` + `dynasty_drops.md` |
+Sources overlay the base table and fall back to it where they are silent, so
+asking a source for something it never covered warns you rather than quietly
+handing you someone else's numbers. See **[Chronology Sources](docs/doc/sources.md)**.
 
-The runtime API only reads `dynasty_clean.csv`. To change a cleaning rule, edit the script and re-run — the diff in `dynasty_clean.csv` and `dynasty_drops.md` makes the change reviewable.
-
-## 📚 Documentation
+## 📖 Documentation
 
 | | |
 |---|---|
 | 📖 **[Quick Start](docs/doc/quick-start.md)** | Install + first lookup, 5 minutes |
-| 🧹 **[Data Pipeline](docs/doc/data-pipeline.md)** | Scrape → validate → clean explained |
 | 📚 **[API Reference](docs/doc/api-reference.md)** | Every parameter, with worked examples |
 | 🗺️ **[Epochs Reference](docs/doc/epochs.md)** | `EPOCH_MAP` + `PREHISTORIC_EPOCHS` |
+| 🕰️ **[Chronology Sources](docs/doc/sources.md)** | Which source says what, and how to pick |
 
 Build the site locally:
 
@@ -108,19 +107,27 @@ pre-commit run --all-files      # black + ruff + flake8 + mypy + interrogate
 make tox                        # Python 3.10–3.13 matrix
 ```
 
-The test file `tests/test_dynasties.py` is the executable spec — 103 cases organized into one class per behavior cluster, each with a docstring explaining what it pins.
+The test file `tests/test_dynasties.py` is the executable spec — 125 cases organized into one class per behavior cluster, each with a docstring explaining what it pins.
+
+How the shipped data is produced, audited and regenerated is documented for maintainers in [`data/dynasties/readme.md`](data/dynasties/readme.md).
 
 ## 📄 Data attribution
 
-Source: [上海图书馆开放数据平台 (data.library.sh.cn)](https://data.library.sh.cn/dynasty/). All cleaning decisions are documented in [`data/dynasties/dynasty_drops.md`](data/dynasties/dynasty_drops.md) with a clickable URI back to the source for each modified row.
+| Source | Used for |
+|---|---|
+| [上海图书馆开放数据平台](https://data.library.sh.cn/dynasty/) | Base table — 朝代 / 年号 / 帝王 |
+| 夏商周断代工程 (2000) | 上古 chronology (`source="xsz"`, default) |
+| 万国鼎《中国历史纪年表》(中华书局, 1956) | 国号 / 朝代 spans (`source="wgd"`) |
+
+Every modification to the upstream data is recorded row-by-row in [`dynasty_drops.md`](data/dynasties/dynasty_drops.md), each with a link back to the source record.
 
 ## 🤝 Contributing
 
 PRs welcome. Please:
 
 1. Run `pre-commit run --all-files` and `make test` (must pass).
-2. If you change cleaning rules, regenerate `dynasty_clean.csv` and `dynasty_drops.md` and commit both — the diff is your change's audit trail.
-3. New behavior → new test in `tests/test_dynasties.py` with a docstring describing what it pins.
+2. New behavior → new test in `tests/test_dynasties.py` with a docstring describing what it pins.
+3. Touching the data? See [`data/dynasties/readme.md`](data/dynasties/readme.md) — regenerated artifacts are committed alongside the change so the diff is its own audit trail.
 
 ## 📜 License
 

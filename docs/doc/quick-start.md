@@ -15,19 +15,9 @@ uv sync --all-extras
 pip install pandas
 ```
 
-`pandas` is the only runtime dependency. The data lives in the repo (already cleaned), so no network call is needed at runtime.
+`pandas` is the only runtime dependency. The data ships with the package, so no network call is needed at runtime.
 
-## 2. Verify the data is there
-
-```bash
-ls data/dynasties/
-# dynasties.json  dynasty_clean.csv  dynasty_drops.md
-# dynasty_issues.csv  dynasty_temporal.csv  readme.md
-```
-
-`dynasty_clean.csv` is the only file the runtime API reads. The rest is audit material — `dynasty_drops.md` documents every cleaning decision with a clickable 上图 URI.
-
-## 3. Your first lookup
+## 2. Your first lookup
 
 ```python
 import chhiskit
@@ -39,7 +29,7 @@ chhiskit.get_age_from_cultural_period("康熙")
 
 The result is `(begin_year, end_year)` in AD/BCE form (BCE is negative).
 
-## 4. Choose the right level
+## 3. Choose the right level
 
 ```python
 # Reign-era query (single 年号)
@@ -58,7 +48,7 @@ chhiskit.get_age_from_cultural_period("三国", level="epoch")
 !!! tip "Three levels, one function"
     Levels are not strictly nested — `period` matches by `reignTitle`, `dynasty` by the literal `dynasty` column, `epoch` by the curated [`EPOCH_MAP`](epochs.md). Pick the one whose semantics match your input.
 
-## 5. Reverse lookup: what was happening in year X?
+## 4. Reverse lookup: what was happening in year X?
 
 ```python
 import chhiskit
@@ -74,7 +64,7 @@ for m in matches:
 
 Multiple parallel polities are normal — 三国, 南北朝, 五代, 隋末唐初 all routinely overlap.
 
-## 6. Need foreign names?
+## 5. Need foreign names?
 
 ```python
 ALIASES = {
